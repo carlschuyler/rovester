@@ -1,0 +1,33 @@
+/* The retro terminal shared by the pages: green phosphor on black, and the tab header. */
+:root {
+  --bg: #050a05;
+  --fg: #39ff6a;
+  --dim: #4f7a58;
+  --line: #1f3a26;
+  --glow: 0 0 4px currentColor;
+}
+body {
+  background: var(--bg); color: var(--fg); text-shadow: var(--glow);
+  font: 15px/1.45 "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+/* faint scanlines */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.25) 2px 3px);
+}
+header.tabs {
+  display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; padding: 8px 16px;
+  border-bottom: 1px solid var(--dim); color: var(--dim);
+}
+header.tabs .name { color: var(--fg); letter-spacing: 0.2em; text-decoration: none; }
+header.tabs .tab { color: var(--dim); text-decoration: none; }
+header.tabs .tab:hover, header.tabs .tab.here { color: var(--fg); }
+header.tabs .tab.here::before { content: "["; }
+header.tabs .tab.here::after { content: "]"; }
+header.tabs .spacer { flex: 1; }
+header.tabs form { display: inline; margin: 0; padding: 0; border: 0; }
+header.tabs button.link {
+  color: var(--dim); background: none; border: 0; font: inherit; cursor: pointer;
+  text-shadow: inherit; padding: 0; text-decoration: underline;
+}
+header.tabs button.link:hover { color: var(--fg); }

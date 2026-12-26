@@ -1,0 +1,12 @@
+# Only what the image copies; never secrets or databases
+.git
+.venv
+__pycache__
+.ruff_cache
+data
+*.db
+*.db-*
+.envrc
+*.env
+tests
+deploy

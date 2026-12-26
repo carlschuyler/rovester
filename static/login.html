@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Rovester</title>
+<style>
+  :root { --bg: #fafaf8; --fg: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc;
+          --card: #fff; --accent: #2f6f5e; --danger: #a33; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --fg: #e8e7e2; --muted: #9a9993; --line: #2e2d2a;
+            --card: #1f1f1d; --accent: #6cbfa6; --danger: #e07070; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 340px; margin: 12vh auto 0; padding: 0 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 16px; }
+  form { display: flex; flex-direction: column; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
+  input, button { font: inherit; color: var(--fg); background: var(--card);
+                  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  button { background: var(--accent); color: var(--bg); border-color: var(--accent); cursor: pointer; }
+  .error { color: var(--danger); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rovester</h1>
+  <p class="error" id="error" hidden>Wrong user name or password.</p>
+  <form method="post" action="/login">
+    <label>Email or username <input name="email" autocomplete="username" required autofocus></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">Sign in</button>
+  </form>
+</main>
+<script>
+  if (new URLSearchParams(location.search).has("error")) document.getElementById("error").hidden = false;
+</script>
+</body>
+</html>

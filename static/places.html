@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Places · Rovester</title>
+<link rel="stylesheet" href="/terminal.css">
+<style>
+  /* The chat's retro terminal: green phosphor on black */
+  :root {
+    --bg: #050a05; --fg: #39ff6a; --muted: #4f7a58; --line: #1f3a26;
+    --card: #0a140b; --accent: #39ff6a; --danger: #ff5a5a;
+    --ocean: #030703; --land: #0c1d0f; --land-hover: #16341c; --border: #2a5c35;
+    --visited: #2fd45a; --visited-hover: #8dffaa;
+    --glow: 0 0 4px currentColor;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); text-shadow: var(--glow);
+         font: 15px/1.45 "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace; }
+  /* faint scanlines, as the chat */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
+                background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.25) 2px 3px); }
+  a { color: var(--muted); }
+  a:hover { color: var(--fg); }
+  ::placeholder { color: var(--muted); }
+  input[type=checkbox] { accent-color: var(--fg); }
+  option { background: var(--card); color: var(--fg); }
+  button.primary { text-shadow: none; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; letter-spacing: 0.15em; text-transform: uppercase; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .signout { color: var(--muted); font-size: 0.9rem; }
+  .stats { color: var(--muted); margin-bottom: 20px; }
+  .stats b { color: var(--fg); }
+  /* a guest (family, friends) sees the owner's places but changes nothing */
+  body.readonly [data-edit], body.readonly [data-del],
+  body.readonly [data-delvisit], body.readonly form[data-addvisit] { display: none; }
+  body.readonly .map path { cursor: default; }
+  form.add, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  input, select, button, textarea {
+    font: inherit; color: inherit; background: var(--card);
+    border: 1px solid var(--border); border-radius: 0; padding: 6px 10px; text-shadow: inherit;
+  }
+  input[name=name] { flex: 1 1 180px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  button.link { border: none; background: none; color: var(--muted); padding: 2px 6px; }
+  button.link:hover { color: var(--fg); }
+  button.danger:hover { color: var(--danger); }
+  .error { color: var(--danger); min-height: 1.3em; }
+  ul.tree { list-style: none; padding: 0; margin: 0; }
+  ul.tree ul.tree { padding-left: 22px; border-left: 1px solid var(--line); margin-left: 8px; }
+  .row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; flex-wrap: wrap; }
+  .name { font-weight: 600; cursor: pointer; }
+  .kind { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em;
+          color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+  .when { color: var(--muted); font-size: 0.9rem; }
+  .spacer { flex: 1; }
+  .detail { background: var(--card); border: 1px solid var(--line); border-radius: 0;
+            padding: 10px 12px; margin: 4px 0 8px; }
+  .detail form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .detail .visit { display: flex; gap: 8px; align-items: baseline; }
+  .notes { color: var(--muted); white-space: pre-wrap; margin: 4px 0; }
+  .empty { color: var(--muted); padding: 24px 0; }
+  .map { margin: 0 0 16px; }
+  .map svg { width: 100%; height: auto; aspect-ratio: 360 / 142; display: block;
+             background: var(--ocean); border: 1px solid var(--border); border-radius: 0; }
+  .mapwrap:fullscreen { background: var(--ocean); }
+  .mapwrap:fullscreen svg { height: 100%; aspect-ratio: auto; border: none; border-radius: 0; }
+  .mapwrap { position: relative; }
+  .map svg { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .map svg.dragging, .map svg.dragging path { cursor: grabbing; }
+  .zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .zoom button { width: 30px; height: 30px; padding: 0; line-height: 1;
+                 box-shadow: none; }
+  .map path { fill: var(--land); stroke: var(--border); stroke-width: 0.5;
+              vector-effect: non-scaling-stroke; cursor: pointer; transition: fill 0.15s; }
+  .map path:hover { fill: var(--land-hover); }
+  .map path.visited { fill: var(--visited); filter: drop-shadow(0 0 1.5px var(--visited)); }
+  .map path.visited:hover { fill: var(--visited-hover); }
+  .map .hint { color: var(--muted); font-size: 0.85rem; min-height: 1.3em; }
+  #suggest h2 { font-size: 0.9rem; color: var(--muted); font-weight: normal; margin: 16px 0 4px;
+                text-transform: uppercase; letter-spacing: 0.08em; }
+  body.readonly #suggest { display: none; }
+  #q { flex: 1 1 240px; }
+  /* a country's facts, on hovering it on the map */
+  .tip { position: fixed; z-index: 10; width: min(640px, calc(100vw - 16px));
+         max-height: min(80vh, 640px); overflow-y: auto; padding: 10px 12px;
+         background: var(--card); border: 1px solid var(--border); text-shadow: none;
+         font-size: 12px; line-height: 1.4; box-shadow: 0 0 12px rgba(57, 255, 106, 0.15); }
+  .tip h2 { font-size: 0.95rem; margin: 0 0 6px; letter-spacing: 0.1em; text-transform: uppercase;
+            text-shadow: var(--glow); }
+  .tip h2 small { color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: normal; }
+  .tip .cols { columns: 2 260px; column-gap: 18px; }
+  .tip section { break-inside: avoid; margin: 0 0 8px; }
+  .tip h3 { font-size: 0.75rem; margin: 0 0 2px; color: var(--muted); font-weight: normal;
+            text-transform: uppercase; letter-spacing: 0.08em; }
+  .tip dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 8px; margin: 0; }
+  .tip dt { color: var(--muted); }
+  .tip dd { margin: 0; }
+  .tip ol, .tip ul { margin: 0; padding-left: 1.6em; }
+  .tip ul.remarks { padding-left: 3.2em; color: var(--muted); }
+  .tip .num { color: var(--muted); }
+  .tip .note { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
+  .tip .links a { margin-right: 10px; }
+</style>
+</head>
+<body>
+<header class="tabs">
+  <a class="name" href="/">ROVESTER</a>
+  <a class="tab" href="/plans">Plans</a>
+  <a class="tab here" href="/places">Places</a>
+  <span class="spacer"></span>
+  <form method="post" action="/logout"><span id="me"></span> <button class="link">sign out</button></form>
+</header>
+<main>
+  <h1>Places</h1>
+  <div class="stats" id="stats"></div>
+
+  <div class="map">
+    <div class="mapwrap">
+      <svg id="map" viewBox="0 6 360 142" role="img" aria-label="World map of visited places"></svg>
+      <div class="zoom">
+        <button type="button" id="zoomIn" title="Zoom in">+</button>
+        <button type="button" id="zoomOut" title="Zoom out">−</button>
+        <button type="button" id="zoomReset" title="Show whole world">⟲</button>
+        <button type="button" id="fullscreen" title="Full screen">⛶</button>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="hint" id="mapHint">Click a country to mark or unmark it as visited.</div>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Search places…" aria-label="Search places">
+    <select id="kindFilter" aria-label="Kind of place"><option value="">All kinds</option></select>
+  </div>
+  <div class="error" id="error"></div>
+
+  <div id="list"></div>
+  <div id="suggest"></div>
+</main>
+
+<script src="/vendor/topojson-client.min.js"></script>
+<script>
+const KINDS = ["country", "territory", "region", "city", "site", "other"];
+let places = [];
+let open = null;     // id of expanded place (page-lifetime only)
+let editing = null;  // id of place being edited
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method, headers: {"Content-Type": "application/json"},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) { location.href = "/login"; throw new Error("Signed out"); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function showError(msg) { $("#error").textContent = msg || ""; }
+
+async function run(fn) {
+  showError();
+  try { await fn(); await load(); } catch (e) { showError(e.message); }
+}
+
+async function load() {
+  places = await api("GET", MINE ? "/api/places?mine=1" : "/api/places");
+  render();
+}
+
+// URL holds the filter so a view can be bookmarked
+// /places/mine: a guest's own places; /places: the owner's (read-only for a guest)
+const MINE = location.pathname === "/places/mine";
+
+function readUrl() {
+  const p = new URLSearchParams(location.search);
+  $("#q").value = p.get("q") || "";
+  $("#kindFilter").value = p.get("kind") || "";
+}
+function writeUrl() {
+  const p = new URLSearchParams();
+  if ($("#q").value) p.set("q", $("#q").value);
+  if ($("#kindFilter").value) p.set("kind", $("#kindFilter").value);
+  history.replaceState(null, "", p.toString() ? "?" + p : location.pathname);
+}
+
+function fmtRange(v) {
+  if (!v.started_on && !v.ended_on) return "undated";
+  if (!v.ended_on || v.ended_on === v.started_on) return v.started_on || v.ended_on;
+  return `${v.started_on || "?"} – ${v.ended_on}`;
+}
+
+function summary(p) {
+  const dated = p.visits.map(v => v.started_on || v.ended_on).filter(Boolean).sort();
+  const n = p.visits.length;
+  if (!n) return "";
+  const span = dated.length
+    ? (dated[0].slice(0, 4) === dated.at(-1).slice(0, 4) ? dated[0].slice(0, 4)
+       : `${dated[0].slice(0, 4)}–${dated.at(-1).slice(0, 4)}`)
+    : "";
+  return [n === 1 ? "1 trip" : `${n} trips`, span].filter(Boolean).join(" · ");
+}
+
+function parentOptions(selected, excludeId) {
+  // exclude a place and its descendants so edits can't create loops
+  const banned = new Set();
+  if (excludeId != null) {
+    const walk = id => { banned.add(id); places.filter(p => p.parent_id === id).forEach(c => walk(c.id)); };
+    walk(excludeId);
+  }
+  return `<option value="">(top level)</option>` + places
+    .filter(p => !banned.has(p.id))
+    .map(p => `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)} (${p.kind})</option>`)
+    .join("");
+}
+
+function kindOptions(selected) {
+  return KINDS.map(k => `<option ${k === selected ? "selected" : ""}>${k}</option>`).join("");
+}
+
+function renderStats() {
+  const countries = places.filter(p => p.kind === "country").length;
+  const trips = places.reduce((n, p) => n + p.visits.length, 0);
+  const onMap = mapFeatures.length
+    ? ` (${mapFeatures.filter(placeForFeature).length} of ${mapFeatures.length} on the map)` : "";
+  $("#stats").innerHTML = `<b>${countries}</b> countries${onMap} · <b>${places.length}</b> places · <b>${trips}</b> trips`;
+}
+
+function render() {
+
+  const q = $("#q").value.trim().toLowerCase();
+  const kf = $("#kindFilter").value;
+  const byId = new Map(places.map(p => [p.id, p]));
+  const matches = p => (!q || p.name.toLowerCase().includes(q) || (p.notes || "").toLowerCase().includes(q))
+                    && (!kf || p.kind === kf);
+
+  // show a place if it matches or any descendant matches
+  const visible = new Set();
+  for (const p of places) if (matches(p)) {
+    for (let c = p; c && !visible.has(c.id); c = byId.get(c.parent_id)) visible.add(c.id);
+  }
+
+  const children = pid => places.filter(p => (p.parent_id ?? null) === pid && visible.has(p.id));
+  const tree = pid => {
+    const kids = children(pid);
+    if (!kids.length) return "";
+    return `<ul class="tree">${kids.map(item).join("")}</ul>`;
+  };
+  const item = p => `<li>
+      <div class="row">
+        <span class="name" data-toggle="${p.id}">${esc(p.name)}</span>
+        <span class="kind">${p.kind}</span>
+        <span class="when">${summary(p)}</span>
+        <span class="spacer"></span>
+        <button class="link" data-edit="${p.id}">edit</button>
+        <button class="link danger" data-del="${p.id}">delete</button>
+      </div>
+      ${editing === p.id ? editForm(p) : open === p.id ? detail(p) : ""}
+      ${tree(p.id)}
+    </li>`;
+
+  paintMap();
+  const html = tree(null);
+  $("#list").innerHTML = html ||
+    `<div class="empty">${!places.length ? "No places yet. Search for one above."
+      : q ? "None of your places match." : "Nothing matches."}</div>`;
+  suggest();
+}
+
+// ---- searching finds places not visited yet: map countries and cities ----
+let suggestions = [];  // {name, kind, detail, body}: body is what adding it posts
+let suggestSeq = 0;
+
+async function suggest() {
+  const seq = ++suggestSeq;
+  const q = $("#q").value.trim(), kf = $("#kindFilter").value;
+  if (q.length < 2 || readonly) { suggestions = []; renderSuggestions(); return; }
+  const lq = q.toLowerCase();
+  // what you have already, by kind and name
+  // (a city by its name and its country: the country place it's in)
+  const byId = new Map(places.map(p => [p.id, p]));
+  const have = new Set(places.map(p => p.kind === "city"
+    ? `city:${p.name.toLowerCase()}|${(byId.get(p.parent_id)?.name || "").toLowerCase()}`
+    : `${p.kind}:${p.name.toLowerCase()}`));
+  // full country names as well as the map's short ones ("Dominican Rep.")
+  const d = await loadFacts().catch(() => null);
+  if (seq !== suggestSeq) return;
+  const full = f => d?.countries[f.key]?.name || "";
+  const countries = kf && kf !== "country" ? [] : mapFeatures
+    .filter(f => !placeForFeature(f) && !have.has(`country:${full(f).toLowerCase()}`)
+              && (f.name.toLowerCase().includes(lq) || full(f).toLowerCase().includes(lq)))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(f => ({name: full(f) || f.name, kind: "country", detail: "",
+                body: {name: full(f) || f.name, kind: "country", map_key: f.key}}));
+  suggestions = countries;
+  renderSuggestions();
+  if (kf && kf !== "city") { suggestions.push(...customRow(q, kf)); renderSuggestions(); return; }
+  await new Promise(res => setTimeout(res, 200));  // let typing settle
+  if (seq !== suggestSeq) return;
+  const found = await api("GET", `/api/cities?q=${encodeURIComponent(q)}`).catch(() => []);
+  if (seq !== suggestSeq) return;
+  const seen = new Set();
+  const cities = found
+    .filter(c => !have.has(`city:${c.name.toLowerCase()}|${c.country.toLowerCase()}`))
+    .filter(c => { const k = [c.name, c.region, c.country].join("|"); return !seen.has(k) && seen.add(k); })
+    .map(c => {
+      const parent = places.find(p => p.kind === "country" && p.name.toLowerCase() === c.country.toLowerCase());
+      return {name: c.name, kind: "city", detail: [c.region, c.country].filter(Boolean).join(", "),
+              body: {name: c.name, kind: "city", parent_id: parent ? parent.id : ""}};
+    });
+  suggestions = countries.concat(cities);
+  suggestions.push(...customRow(q, kf));
+  renderSuggestions();
+}
+
+// anything the lookups don't have (a region, a site): add what was typed, as the kind chosen
+function customRow(q, kf) {
+  const typed = q.toLowerCase();
+  return places.some(p => p.name.toLowerCase() === typed)
+    ? [] : [{name: q, kind: kf || "other", custom: true}];
+}
+
+function renderSuggestions() {
+  $("#suggest").innerHTML = suggestions.length ? `<h2>Not visited yet</h2><ul class="tree">${
+    suggestions.map((x, i) => x.custom ? `<li><div class="row">
+      <span>Add “${esc(x.name)}” as</span>
+      <select data-kind="${i}" aria-label="Kind of place">${kindOptions(x.kind)}</select>
+      <span class="spacer"></span>
+      <button class="link" data-add="${i}">mark visited</button>
+    </div></li>` : `<li><div class="row">
+      <span class="name">${esc(x.name)}</span>
+      <span class="kind">${x.kind}</span>
+      <span class="when">${esc(x.detail)}</span>
+      <span class="spacer"></span>
+      <button class="link" data-add="${i}">mark visited</button>
+    </div></li>`).join("")}</ul>` : "";
+}
+
+$("#suggest").addEventListener("click", e => {
+  const t = e.target.closest("[data-add]");
+  if (!t) return;
+  const x = suggestions[+t.dataset.add];
+  const body = x.custom
+    ? {name: x.name, kind: $(`#suggest [data-kind="${t.dataset.add}"]`).value} : x.body;
+  run(() => api("POST", "/api/places", body));
+});
+
+function detail(p) {
+  return `<div class="detail">
+    ${p.notes ? `<div class="notes">${esc(p.notes)}</div>` : ""}
+    ${p.visits.length ? p.visits.map(v => `<div class="visit">
+        <span>${esc(fmtRange(v))}</span>
+        <span class="notes">${esc(v.notes)}</span>
+        <span class="spacer"></span>
+        <button class="link danger" data-delvisit="${v.id}">remove</button>
+      </div>`).join("") : `<div class="notes">No trips recorded.</div>`}
+    <form data-addvisit="${p.id}">
+      <input type="date" name="started_on" title="From">
+      <input type="date" name="ended_on" title="To">
+      <input name="notes" placeholder="Trip note">
+      <button>Add trip</button>
+    </form>
+  </div>`;
+}
+
+function editForm(p) {
+  return `<div class="detail"><form data-save="${p.id}">
+    <input name="name" value="${esc(p.name)}" required>
+    <select name="kind">${kindOptions(p.kind)}</select>
+    <select name="parent_id">${parentOptions(p.parent_id, p.id)}</select>
+    <textarea name="notes" rows="2" placeholder="Notes" style="flex-basis:100%">${esc(p.notes)}</textarea>
+    <button class="primary">Save</button>
+    <button type="button" data-cancel>Cancel</button>
+  </form></div>`;
+}
+
+// ---- world map ----
+let mapFeatures = [];  // {key, name, el}
+
+function placeForFeature(f) {
+  return places.find(p => p.map_key === f.key)
+      || places.find(p => !p.map_key && p.name.toLowerCase() === f.name.toLowerCase());
+}
+
+function paintMap() {
+  let n = 0;
+  for (const f of mapFeatures) {
+    const on = !!placeForFeature(f);
+    n += on;
+    f.el.classList.toggle("visited", on);
+  }
+  renderStats();
+}
+
+// Equirectangular: x = lon + 180, y = 90 - lat. Rings crossing the antimeridian are
+// unwrapped to be continuous, then also drawn shifted by 360 so both halves show.
+function ringPaths(ring) {
+  let off = 0, prev = null, minX = Infinity, maxX = -Infinity;
+  const pts = ring.map(([lon, lat]) => {
+    if (prev !== null && Math.abs(lon + off - prev) > 180) off += prev > lon + off ? 360 : -360;
+    const x = lon + off + 180;
+    prev = lon + off;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    return [x, 90 - lat];
+  });
+  const d = dx => "M" + pts.map(([x, y]) => `${(x + dx).toFixed(2)},${y.toFixed(2)}`).join("L") + "Z";
+  const out = [d(0)];
+  if (maxX > 360) out.push(d(-360));
+  if (minX < 0) out.push(d(360));
+  return out;
+}
+
+function featurePath(geom) {
+  const polys = geom.type === "Polygon" ? [geom.coordinates]
+              : geom.type === "MultiPolygon" ? geom.coordinates : [];
+  return polys.flatMap(poly => poly.flatMap(ringPaths)).join("");
+}
+
+async function loadMap() {
+  const world = await (await fetch("/vendor/countries-50m.json")).json();
+  const svg = $("#map");
+  const ns = "http://www.w3.org/2000/svg";
+  for (const feat of topojson.feature(world, world.objects.countries).features) {
+    const name = feat.properties.name;
+    const key = String(feat.id ?? name);
+    const el = document.createElementNS(ns, "path");
+    el.setAttribute("d", featurePath(feat.geometry));
+    el.setAttribute("fill-rule", "evenodd");
+    el.setAttribute("aria-label", name);
+    svg.append(el);
+    const f = {key, name, el};
+    el.addEventListener("click", () => { if (!view.dragged) toggleCountry(f); });
+    el.addEventListener("mouseleave", () => tip.leave());
+    el.addEventListener("mouseenter", e => {
+      tip.enter(f, e);
+      const p = placeForFeature(f);
+      $("#mapHint").textContent = p
+        ? `${p.name}: ${summary(p) || "no trips recorded"}${readonly ? "" : " (click to unmark)"}`
+        : `${name}${readonly ? "" : " (click to mark visited)"}`;
+    });
+    mapFeatures.push(f);
+  }
+  paintMap();
+  suggest();  // a search that ran before the map loaded found no countries
+}
+
+// ---- a country's facts, on hovering it ----
+// Facts come from /countries.json (built from GeoNames, Wikidata and the final CIA World
+// Factbook); exchange rates from /api/rates (at most a day old). Both load on first hover.
+let facts = null, rates = null;
+const loadFacts = () => facts ??= fetch("/countries.json").then(r => r.json());
+const loadRates = () => rates ??= api("GET", "/api/rates").catch(() => null);
+
+const fmtTime = (d, tz) => d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", timeZone: tz});
+const fmtZone = (d, tz) => new Intl.DateTimeFormat([], {timeZone: tz, timeZoneName: "short"})
+  .formatToParts(d).find(p => p.type === "timeZoneName")?.value || tz;
+const fmtNum = n => n.toLocaleString();
+const fmtUsd = n => new Intl.NumberFormat([], {style: "currency", currency: "USD",
+  notation: n >= 1e6 ? "compact" : "standard", maximumFractionDigits: n >= 1e6 ? 2 : 0}).format(n);
+const fmtShare = x => x.percent ? `${esc(x.name)} <span class="num">${esc(x.percent)}%</span>` : esc(x.name);
+
+// Sunrise and sunset (NOAA's sunrise equation) on the given calendar day ("YYYY-MM-DD") at
+// lat, lon. null for a day the sun doesn't rise or set.
+function sunTimes(day, lat, lon) {
+  const rad = Math.PI / 180;
+  const n = Date.parse(day + "T12:00:00Z") / 864e5 + 2440587.5 - 2451545;
+  const j = n - lon / 360;
+  const m = (357.5291 + 0.98560028 * j) % 360;
+  const c = 1.9148 * Math.sin(m * rad) + 0.02 * Math.sin(2 * m * rad) + 0.0003 * Math.sin(3 * m * rad);
+  const l = (m + c + 180 + 102.9372) % 360;
+  const transit = 2451545 + j + 0.0053 * Math.sin(m * rad) - 0.0069 * Math.sin(2 * l * rad);
+  const dec = Math.asin(Math.sin(l * rad) * Math.sin(23.4397 * rad));
+  const cosW = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec))
+             / (Math.cos(lat * rad) * Math.cos(dec));
+  if (cosW < -1 || cosW > 1) return null;
+  const w = Math.acos(cosW) / rad / 360;
+  const date = jd => new Date((jd - 2440587.5) * 864e5);
+  return {rise: date(transit - w), set: date(transit + w)};
+}
+
+// The visitor's currency, from their locale's region (e.g. en-US: US dollar)
+function myCurrency(d) {
+  let region;
+  try { region = new Intl.Locale(navigator.language).maximize().region; } catch { /* none */ }
+  return d.currencies[region] || "USD";
+}
+
+function factsHtml(c, d, r) {
+  const now = new Date(), tz = c.timezone, at = c.capital_at;
+  const link = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
+  const sec = (title, body) => body ? `<section><h3>${title}</h3>${body}</section>` : "";
+  const rows = list => {
+    const got = list.filter(([, v]) => v);
+    return got.length ? `<dl>${got.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` : "";
+  };
+
+  const clock = [["You", `${fmtTime(now)} <span class="num">${esc(fmtZone(now))}</span>`]];
+  if (tz) clock.push(["There", `${fmtTime(now, tz)} <span class="num">${esc(fmtZone(now, tz))}${
+    c.capital ? `, ${esc(c.capital)}` : ""}</span>`]);
+  if (tz && at) {
+    const day = now.toLocaleDateString("en-CA", {timeZone: tz});  // YYYY-MM-DD
+    const sun = sunTimes(day, at[0], at[1]);
+    const both = t => `${fmtTime(t, tz)} <span class="num">(yours ${fmtTime(t)})</span>`;
+    if (sun) clock.push(["Sunrise", both(sun.rise)], ["Sunset", both(sun.set)]);
+    else clock.push(["Sun", "doesn't rise or set today"]);
+  }
+
+  let money = "";
+  if (c.currency) {
+    money = esc(c.currency);
+    const mine = myCurrency(d), theirs = c.currency_code, per = r?.per_usd;
+    if (per && mine !== theirs && per[mine] && per[theirs]) {
+      const x = per[mine] / per[theirs];
+      money += `<br>1 ${esc(theirs)} = ${x.toPrecision(4)} ${esc(mine)}` +
+               `<br>1 ${esc(mine)} = ${(1 / x).toPrecision(4)} ${esc(theirs)}` +
+               ` <span class="num">(${esc(new Date(r.updated).toLocaleDateString())})</span>`;
+    } else if (!per && mine !== theirs) money += ` <span class="num">(rates unavailable)</span>`;
+  }
+
+  const year = v => v.year ? ` <span class="num">(${esc(v.year)})</span>` : "";
+  const people = c.population?.value;
+  const economy = rows([
+    ["Population", people && fmtNum(people) + year(c.population)],
+    ["GDP", c.gdp && fmtUsd(c.gdp.value) + year(c.gdp)],
+    ["per head", c.gdp && people && fmtUsd(c.gdp.value / people)],
+    ["GDP (PPP)", c.gdp_ppp && esc(c.gdp_ppp)],
+    ["per head", c.gdp_ppp_per_capita && esc(c.gdp_ppp_per_capita)],
+    ["HDI", c.hdi && c.hdi.value + year(c.hdi)],
+    ["Currency", money],
+  ]);
+
+  const t = c.tourism || {};
+  const tourism = rows([
+    ["Arrivals", t.arrivals && fmtNum(t.arrivals.value) + year(t.arrivals) +
+      (t.arrivals_2019 ? `<br>${fmtNum(t.arrivals_2019)} <span class="num">(2019)</span>` : "")],
+    ["Share of GDP", t.gdp_share && `${t.gdp_share.value}%` + year(t.gdp_share) +
+      ` <span class="num">direct</span>`],
+  ]);
+  const cities = c.cities?.length && `<ol>${c.cities.map(x =>
+    `<li>${esc(x.name)} <span class="num">${fmtNum(x.population)}</span></li>`).join("")}</ol>`;
+  // remarks on the list (after a semicolon in the source) go indented below it
+  const li = list => list.map(x => `<li>${fmtShare(x)}</li>`).join("");
+  const remarks = c.languages?.filter(x => x.remark) || [];
+  const langs = c.languages?.length && `<ul>${li(c.languages.filter(x => !x.remark))}</ul>` +
+    (remarks.length ? `<ul class="remarks">${li(remarks)}</ul>` : "") +
+    `<div class="note">${c.languages.some(x => x.percent) ? "Shares of the population. " : ""}${esc(c.languages_note || "")}</div>`;
+  const minority = c.minority_languages?.length && `<ul>${c.minority_languages.map(x =>
+    `<li>${link(`https://glottolog.org/resource/languoid/id/${x.glottocode}`, esc(x.name))}${
+      x.status ? ` <span class="num">${esc(x.status)}</span>` : ""}</li>`).join("")}</ul>` +
+    `<div class="note">${c.minority_more ? `and ${c.minority_more} more. ` : ""}Not official here; from Glottolog.</div>`;
+  const people2 = rows([
+    ["Religions", c.religions?.map(fmtShare).join(", ")],
+    ["Ethnic groups", c.ethnic_groups?.map(fmtShare).join(", ")],
+    ["Median age", esc(c.median_age)],
+    ["Life expectancy", esc(c.life_expectancy)],
+    ["Literacy", esc(c.literacy)],
+    ["Urban", esc(c.urban_share)],
+    ["Electricity", esc(c.electricity_access)],
+  ]);
+  const state = rows([
+    ["Capital", esc(c.capital)],
+    ["Government", esc(c.government)],
+    ["Independence", esc(c.independence)],
+    ["Holiday", esc(c.national_holiday)],
+    ["Area", c.area_km2 && `${fmtNum(c.area_km2)} km²`],
+    ["Calling code", esc(c.phone)],
+    ["Internet", esc(c.tld)],
+  ]);
+  const land = rows([["Climate", esc(c.climate)], ["Terrain", esc(c.terrain)],
+                     ["Hazards", esc(c.natural_hazards)]]);
+  const links = [c.wikipedia && link(c.wikipedia, "Wikipedia"),
+                 c.wikivoyage && link(c.wikivoyage, "Wikivoyage"),
+                 link(`https://www.openstreetmap.org/search?query=${encodeURIComponent(c.name)}`, "OpenStreetMap"),
+                 link(`https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent("Economy of " + c.name)}`, "Economy"),
+                 link(`https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent("Languages of " + c.name)}`, "Languages"),
+                 link(`https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent("Culture of " + c.name)}`, "Culture"),
+                ].filter(Boolean).join("");
+
+  return `<h2>${esc(c.name)} <small>${esc(c.iso2)}</small></h2>
+    <div class="links">${links}</div>
+    <div class="cols">
+      ${sec("Time", rows(clock))}
+      ${sec("Economy", economy)}
+      ${sec("Industries", c.industries?.length && esc(c.industries.join(", ")))}
+      ${sec("Tourism", tourism && tourism + `<div class="note">International visitors, from UN Tourism.</div>`)}
+      ${sec("Major cities", cities)}
+      ${sec("Languages", langs)}
+      ${sec("Minority and indigenous languages", minority)}
+      ${sec("People", people2)}
+      ${sec("State", state)}
+      ${sec("Land", land)}
+    </div>`;
+}
+
+const tip = {
+  el: null, feature: null, hideTimer: 0, showTimer: 0, tick: 0,
+  init() {
+    this.el = $("#tip");
+    this.el.addEventListener("mouseenter", () => clearTimeout(this.hideTimer));
+    this.el.addEventListener("mouseleave", () => this.leave());
+    $("#map").addEventListener("pointerdown", () => { clearTimeout(this.showTimer); this.hide(); });
+  },
+  // Show after a short pause, so the pointer can cross countries on its way into the tip.
+  enter(f, e) {
+    clearTimeout(this.hideTimer);
+    clearTimeout(this.showTimer);
+    const x = e.clientX, y = e.clientY;
+    this.showTimer = setTimeout(() => this.show(f, x, y), this.el.hidden ? 150 : 350);
+  },
+  leave() {
+    clearTimeout(this.showTimer);
+    this.hideTimer = setTimeout(() => this.hide(), 300);
+  },
+  hide() {
+    this.el.hidden = true;
+    this.feature = null;
+    clearInterval(this.tick);
+  },
+  async show(f, x, y) {
+    const [d, r] = await Promise.all([loadFacts(), loadRates()]);
+    const c = d.countries[f.key];
+    if (!c) return;
+    const paint = () => { this.el.innerHTML = factsHtml(c, d, r); };
+    if (this.feature !== f) {
+      this.feature = f;
+      paint();
+      this.el.scrollTop = 0;
+      this.el.hidden = false;
+      this.place(x, y);
+      clearInterval(this.tick);
+      this.tick = setInterval(paint, 30000);  // keep the clocks current
+    }
+  },
+  // Beside the pointer, on whichever side has room
+  place(x, y) {
+    const w = this.el.offsetWidth, h = this.el.offsetHeight, gap = 14;
+    const vw = innerWidth, vh = innerHeight;
+    const left = x + gap + w <= vw ? x + gap : Math.max(8, x - gap - w);
+    const top = Math.min(Math.max(8, y - h / 3), vh - h - 8);
+    Object.assign(this.el.style, {left: `${left}px`, top: `${Math.max(8, top)}px`});
+  },
+};
+
+// ---- pan & zoom (viewBox based; resets on reload) ----
+const WORLD = {x: 0, y: 6, w: 360, h: 142};
+const MAX_ZOOM = 60;
+const view = {...WORLD, dragged: false};
+
+// height/width of the map on screen (differs from the world's in full screen)
+function aspect() {
+  const r = $("#map").getBoundingClientRect();
+  return r.width ? r.height / r.width : WORLD.h / WORLD.w;
+}
+
+// keep [start, start+len) inside the world's [lo, lo+size); center it when it's bigger
+const clampAxis = (start, len, lo, size) =>
+  len >= size ? lo - (len - size) / 2 : Math.min(lo + size - len, Math.max(lo, start));
+
+function applyView() {
+  const a = aspect();
+  const maxW = Math.max(WORLD.w, WORLD.h / a);  // whole world fits
+  view.w = Math.min(maxW, Math.max(WORLD.w / MAX_ZOOM, view.w));
+  view.h = view.w * a;
+  view.x = clampAxis(view.x, view.w, WORLD.x, WORLD.w);
+  view.y = clampAxis(view.y, view.h, WORLD.y, WORLD.h);
+  $("#map").setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+}
+
+// factor > 1 zooms in, keeping the point under (clientX, clientY) fixed
+function zoomAt(factor, clientX, clientY) {
+  const r = $("#map").getBoundingClientRect();
+  const fx = (clientX - r.left) / r.width, fy = (clientY - r.top) / r.height;
+  const px = view.x + fx * view.w, py = view.y + fy * view.h;
+  view.w /= factor;
+  view.h = view.w * aspect();
+  view.x = px - fx * view.w;
+  view.y = py - fy * view.h;
+  applyView();
+}
+
+function panBy(dxPx, dyPx) {
+  const r = $("#map").getBoundingClientRect();
+  view.x += dxPx / r.width * view.w;
+  view.y += dyPx / r.height * view.h;
+  applyView();
+}
+
+function setupPanZoom() {
+  const svg = $("#map");
+  // Trackpad: pinch arrives as wheel + ctrlKey (Chrome, Firefox); two-finger scroll pans.
+  svg.addEventListener("wheel", e => {
+    e.preventDefault();
+    const scale = e.deltaMode === 1 ? 16 : 1;  // line-based deltas (some mice)
+    if (e.ctrlKey) zoomAt(Math.exp(-e.deltaY * scale * 0.01), e.clientX, e.clientY);
+    else panBy(e.deltaX * scale, e.deltaY * scale);
+  }, {passive: false});
+
+  // Safari pinch
+  let lastScale = 1;
+  svg.addEventListener("gesturestart", e => { e.preventDefault(); lastScale = 1; });
+  svg.addEventListener("gesturechange", e => {
+    e.preventDefault();
+    zoomAt(e.scale / lastScale, e.clientX, e.clientY);
+    lastScale = e.scale;
+  });
+
+  // Drag to pan; a drag doesn't count as a click on a country
+  let start = null;
+  svg.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    start = {x: e.clientX, y: e.clientY, id: e.pointerId};
+    view.dragged = false;
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!view.dragged && Math.hypot(dx, dy) < 4) return;
+    if (!view.dragged) { view.dragged = true; svg.setPointerCapture(e.pointerId); svg.classList.add("dragging"); }
+    panBy(-dx, -dy);
+    start.x = e.clientX; start.y = e.clientY;
+  });
+  const end = () => { start = null; svg.classList.remove("dragging"); };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+
+  $("#zoomIn").addEventListener("click", () => { const r = svg.getBoundingClientRect(); zoomAt(1.5, r.left + r.width / 2, r.top + r.height / 2); });
+  $("#zoomOut").addEventListener("click", () => { const r = svg.getBoundingClientRect(); zoomAt(1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); });
+  $("#zoomReset").addEventListener("click", () => { Object.assign(view, WORLD); applyView(); });
+
+  const wrap = document.querySelector(".mapwrap");
+  const fsBtn = $("#fullscreen");
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else wrap.requestFullscreen().catch(e => showError(e.message));
+  });
+  document.addEventListener("fullscreenchange", () => {
+    fsBtn.title = document.fullscreenElement ? "Exit full screen" : "Full screen";
+    applyView();
+  });
+  window.addEventListener("resize", applyView);
+}
+
+// Mark a map country visited (adds a place) or not visited (deletes its place).
+function toggleCountry(f) {
+  if (readonly) { paintMap(); return; }
+  const p = placeForFeature(f);
+  if (!p) return run(() => api("POST", "/api/places", {name: f.name, kind: "country", map_key: f.key}));
+  const extras = [p.visits.length && `${p.visits.length} trip(s)`, p.notes && "notes"].filter(Boolean);
+  if (extras.length && !confirm(`Unmark ${p.name}? This deletes its ${extras.join(" and ")}.`)) {
+    paintMap();  // restore checkbox state
+    return;
+  }
+  run(() => api("DELETE", `/api/places/${p.id}`)).then(paintMap);
+}
+
+const formData = f => Object.fromEntries(new FormData(f));
+
+$("#list").addEventListener("click", e => {
+  const t = e.target.closest("[data-toggle],[data-edit],[data-del],[data-delvisit],[data-cancel]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.toggle) { const id = +d.toggle; open = open === id ? null : id; editing = null; render(); }
+  else if (d.edit) { const id = +d.edit; editing = editing === id ? null : id; render(); }
+  else if ("cancel" in d) { editing = null; render(); }
+  else if (d.del) {
+    const p = places.find(x => x.id === +d.del);
+    if (confirm(`Delete ${p.name} and its trips?`)) run(() => api("DELETE", `/api/places/${p.id}`));
+  }
+  else if (d.delvisit) run(() => api("DELETE", `/api/visits/${d.delvisit}`));
+});
+
+$("#list").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.dataset.addvisit) run(() => api("POST", `/api/places/${f.dataset.addvisit}/visits`, formData(f)));
+  else if (f.dataset.save) run(async () => {
+    await api("PUT", `/api/places/${f.dataset.save}`, formData(f));
+    editing = null;
+  });
+});
+
+$("#q").addEventListener("input", () => { writeUrl(); render(); });
+$("#kindFilter").addEventListener("change", () => { writeUrl(); render(); });
+
+$("#kindFilter").innerHTML += KINDS.map(k => `<option>${k}</option>`).join("");
+readUrl();
+load().catch(e => showError(e.message));
+let readonly = false;
+api("GET", "/api/me").then(d => {
+  $("#me").textContent = d.guest ? `${d.user} (guest of ${d.owner})` : d.user;
+  // a guest sees the owner's places read-only (/places) and keeps their own (/places/mine)
+  if (d.guest) {
+    const name = n => { const s = n.split("@")[0]; return s.charAt(0).toUpperCase() + s.slice(1); };
+    document.querySelector("h1").textContent = `Where's ${name(MINE ? d.user : d.owner)} Been`;
+    document.title = `${name(MINE ? d.user : d.owner)}'s Places · Rovester`;
+    if (!MINE) {
+      readonly = true;
+      document.body.classList.add("readonly");
+    }
+  }
+}).catch(() => {});
+setupPanZoom();
+tip.init();
+loadMap().catch(e => { $("#mapHint").textContent = "Map unavailable: " + e.message; });
+</script>
+<script src="/tabs.js"></script>
+</body>
+</html>

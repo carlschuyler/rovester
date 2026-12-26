@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rovester</title>
+<link rel="stylesheet" href="/terminal.css">
+<style>
+  html, body { margin: 0; }
+  main { max-width: 720px; padding: 16px; line-height: 1.6; }
+  h1 { font-size: 1.1rem; font-weight: normal; margin: 8px 0 16px; }
+  p { margin: 0 0 14px; }
+  main a { color: var(--fg); }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<header class="tabs">
+  <a class="name" href="/">ROVESTER</a>
+  <a class="tab" href="/plans">Plans</a>
+  <a class="tab" href="/places">Places</a>
+  <span class="spacer"></span>
+  <form method="post" action="/logout"><span id="me"></span> <button class="link">sign out</button></form>
+</header>
+<main>
+  <h1 id="hello">Hi.</h1>
+  <p>This is Rovester, where you can plan trips that hopefully turn out better than futzing
+    around with Google Maps and rental car sites and hotel booking sites and all that garbage.</p>
+  <p id="forGuests" hidden>Go to the <a href="/plans">Plans</a>. There's one in there. It's not
+    great shakes but I hope it conveys the general idea.</p>
+  <p id="forOwner" hidden>Go to the <a href="/plans">Plans</a>.</p>
+  <p>There is also <a href="/places">Places</a>.</p>
+</main>
+<script>
+// "zbigniew@example.com" -> "Zbigniew"
+const display = name => {
+  const s = (name || "").split("@")[0];
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+(async () => {
+  const r = await fetch("/api/me");
+  if (r.status === 401) { location.href = "/login"; return; }
+  const me = await r.json();
+  document.getElementById("me").textContent =
+    me.guest ? `${me.user} (guest of ${me.owner})` : me.user;
+  document.getElementById("hello").textContent = me.guest
+    ? `Hi ${display(me.user)}, guest of ${display(me.owner)}.`
+    : `Hi ${display(me.user)}.`;
+  document.getElementById(me.guest ? "forGuests" : "forOwner").hidden = false;
+})();
+</script>
+<script src="/tabs.js"></script>
+</body>
+</html>

@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan · Rovester</title>
+<link rel="stylesheet" href="/terminal.css">
+<style>
+  :root { --place: #3ee6ff; --trip: #8fd7e4; --land: #0c1d0f; --border: #2a5c35;
+          --ocean: #030703; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  header.tabs a.chat { color: var(--dim); }
+  header.tabs a.chat:hover { color: var(--fg); }
+  .layout { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.3fr);
+            gap: 20px; padding: 16px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .mapbox { order: -1; } }
+  h1 { font-size: 1rem; font-weight: normal; letter-spacing: 0.15em; margin: 0 0 14px;
+       text-transform: uppercase; }
+  .empty { color: var(--dim); }
+  ol.stops { list-style: none; padding: 0; margin: 0; }
+  .stop { border-left: 1px solid var(--border); padding: 0 0 18px 16px; position: relative; }
+  .stop:last-child { border-left-color: transparent; }
+  .stop::before { content: attr(data-n); position: absolute; left: -11px; top: 0; width: 22px;
+                  height: 22px; line-height: 22px; text-align: center; font-size: 12px;
+                  color: var(--bg); background: var(--place); border-radius: 50%;
+                  text-shadow: none; }
+  .stop.other::before { border-radius: 0; background: var(--dim); }
+  .stop .name { color: var(--place); font-size: 1.05rem; letter-spacing: 0.05em; }
+  .stop.picked .name, .trip.picked .tname { text-decoration: underline; }
+  .when { color: var(--dim); }
+  button.i { background: none; border: 1px solid var(--dim); color: var(--dim); font: inherit;
+             font-size: 12px; line-height: 1; padding: 1px 4px; border-radius: 50%;
+             cursor: pointer; text-shadow: none; margin-left: 6px; vertical-align: 2px; }
+  button.i:hover, button.i[aria-expanded=true] { color: var(--fg); border-color: var(--fg); }
+  p.info { margin: 6px 0 4px; color: var(--fg); white-space: pre-wrap; max-width: 60ch; }
+  p.info[hidden] { display: none; }
+  ul.trips { list-style: none; padding: 0; margin: 6px 0 0; }
+  .trip { padding: 2px 0; }
+  .trip::before { content: "↳ "; color: var(--dim); }
+  .tname { color: var(--trip); }
+  /* above the page's scanlines and glow, so the map reads clearly */
+  .mapbox { position: sticky; top: 12px; z-index: 1; text-shadow: none; }
+  .mapwrap { position: relative; }
+  svg#map { width: 100%; aspect-ratio: 4 / 3; display: block; background: var(--ocean);
+            border: 1px solid var(--border); touch-action: none; user-select: none;
+            -webkit-user-select: none; cursor: grab; }
+  svg#map.dragging, svg#map.dragging * { cursor: grabbing; }
+  .zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column;
+          gap: 4px; }
+  .zoom button { width: 30px; height: 30px; padding: 0; line-height: 1; font: inherit;
+                 font-size: 16px; background: var(--bg); color: var(--fg);
+                 border: 1px solid var(--border); cursor: pointer; }
+  .zoom button:hover { border-color: var(--fg); }
+  .mapwrap:fullscreen { background: var(--ocean); }
+  .mapwrap:fullscreen svg#map { height: 100%; aspect-ratio: auto; border: none; }
+  svg#map path.land { fill: var(--land); stroke: var(--border); vector-effect: non-scaling-stroke;
+                      stroke-width: 0.8; }
+  svg#map .route { fill: none; stroke: var(--place); stroke-dasharray: 4 3;
+                   vector-effect: non-scaling-stroke; stroke-width: 1.5; opacity: 0.8; }
+  svg#map .leg { fill: none; stroke: var(--trip); stroke-dasharray: 1 3;
+                 vector-effect: non-scaling-stroke; stroke-width: 1; opacity: 0.7; }
+  svg#map .marker { cursor: pointer; }
+  svg#map .marker circle, svg#map .marker rect { vector-effect: non-scaling-stroke; }
+  svg#map .base circle { fill: var(--place); }
+  svg#map .other rect { fill: var(--dim); }
+  svg#map .trip circle { fill: var(--ocean); stroke: var(--trip); stroke-width: 1.2; }
+  svg#map text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+                 font-weight: 600; text-shadow: none; paint-order: stroke; stroke: var(--ocean);
+                 stroke-width: 2.5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  svg#map .base text, svg#map .other text { fill: var(--place); }
+  svg#map .trip text { fill: var(--trip); }
+  svg#map .num { fill: var(--bg); stroke: none; font-weight: 700; text-anchor: middle; }
+  .legend { color: var(--dim); font-size: 0.85rem; margin-top: 6px; }
+  :root { --pin: #ffb000; }
+  svg#map .pin rect { fill: var(--pin); }
+  svg#map .pin text { fill: var(--pin); }
+  svg#map.placing, svg#map.placing * { cursor: crosshair; }
+  .tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .tools button, .pins button { background: none; border: 1px solid var(--border); color: var(--fg);
+                                font: inherit; padding: 2px 8px; cursor: pointer; }
+  .tools button:hover, .pins button:hover { border-color: var(--fg); }
+  .tools input { background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+                 font: inherit; padding: 2px 6px; width: 16ch; }
+  .tools .hint { color: var(--dim); }
+  .find { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .find label { color: var(--dim); }
+  .combo { position: relative; }
+  .find input { background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+                font: inherit; padding: 3px 6px; width: 24ch; }
+  #suggestions { position: absolute; left: 0; top: 100%; z-index: 2; min-width: 100%;
+                 width: max-content; max-width: 44ch; list-style: none; margin: 2px 0 0;
+                 padding: 0; background: var(--bg); border: 1px solid var(--fg); }
+  #suggestions li { padding: 3px 8px; cursor: pointer; white-space: nowrap; overflow: hidden;
+                    text-overflow: ellipsis; }
+  #suggestions li .where { color: var(--dim); }
+  #suggestions li[aria-selected=true], #suggestions li:hover { background: var(--line);
+                                                               color: var(--pin); }
+  .attribution { color: var(--dim); font-size: 0.75rem; margin-top: 10px; }
+  .attribution a { color: var(--dim); }
+  .tools .error { color: #ff6b6b; }
+  h2 { font-size: 0.9rem; font-weight: normal; letter-spacing: 0.15em; margin: 18px 0 8px;
+       text-transform: uppercase; color: var(--dim); }
+  ul.pins { list-style: none; padding: 0; margin: 0; }
+  ul.pins li { padding: 2px 0; }
+  ul.pins .pname { color: var(--pin); }
+  ul.pins .pname::before { content: "◆ "; }
+  ul.pins button { padding: 0 5px; margin-left: 8px; color: var(--dim); }
+</style>
+</head>
+<body>
+<header class="tabs">
+  <a class="name" href="/">ROVESTER</a>
+  <a class="tab here" href="/plans">Plans</a>
+  <a class="tab" href="/places">Places</a>
+  <span id="where"></span>
+  <a class="chat" id="chatLink" href="#">[chat]</a>
+  <span class="spacer"></span>
+  <form method="post" action="/logout"><span id="me"></span> <button class="link">sign out</button></form>
+</header>
+<div class="layout">
+  <section>
+    <h1 id="title">Plan</h1>
+    <ol class="stops" id="stops"></ol>
+    <h2 id="pinsHead" hidden>Pins</h2>
+    <ul class="pins" id="pins"></ul>
+  </section>
+  <div class="mapbox">
+    <div class="mapwrap">
+      <svg id="map" role="img" aria-label="Map of the plan's stops"></svg>
+      <div class="zoom">
+        <button type="button" id="zoomIn" title="Zoom in">+</button>
+        <button type="button" id="zoomOut" title="Zoom out">−</button>
+        <button type="button" id="zoomReset" title="Show the whole plan">⟲</button>
+        <button type="button" id="fullscreen" title="Full screen">⛶</button>
+      </div>
+    </div>
+    <div class="legend">● where you sleep &nbsp; ○ day trips &nbsp; ■ other stops &nbsp; ◆ pins &nbsp; drag to move, pinch or +/− to zoom</div>
+    <form class="find" id="find" autocomplete="off">
+      <label for="cityQuery">add a city:</label>
+      <span class="combo">
+        <input id="cityQuery" placeholder="e.g. Siena" maxlength="100" role="combobox"
+               aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false">
+        <ul id="suggestions" role="listbox" hidden></ul>
+      </span>
+    </form>
+    <form class="tools" id="tools">
+      <button type="button" id="addCity">or click it on the map</button>
+      <span class="hint" id="placeHint" hidden>click the map where the city is (Esc cancels)</span>
+      <span id="nameBox" hidden>
+        <input id="cityName" placeholder="city name" maxlength="200" autocomplete="off">
+        <button type="submit">add</button> <button type="button" id="cancelPin">cancel</button>
+      </span>
+      <span class="error" id="pinError"></span>
+    </form>
+    <div class="attribution">City names and places: <a href="https://www.geonames.org/"
+      target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</div>
+  </div>
+</div>
+<script src="/vendor/topojson-client.min.js"></script>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const current = Number(location.pathname.split("/")[2]);  // /plans/N
+document.getElementById("chatLink").href = `/plans/${current}/chat`;
+let world = null;
+let me = { user: "", owner: "", guest: false };
+
+async function api(url, method = "GET", body) {
+  const r = await fetch(url, body === undefined ? { method }
+    : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 401) { location.href = "/login"; throw new Error("Signed out"); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function el(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function svgEl(tag, attrs = {}) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+
+const day = iso => new Date(iso + "T12:00:00").toLocaleDateString(undefined,
+  { weekday: "short", day: "numeric", month: "short" });
+
+function when(s) {
+  if (s.arrive_on && s.leave_on) {
+    const nights = Math.round((new Date(s.leave_on) - new Date(s.arrive_on)) / 86400000);
+    return `${day(s.arrive_on)} → ${day(s.leave_on)} · ${nights} night${nights === 1 ? "" : "s"}`;
+  }
+  return s.arrive_on ? day(s.arrive_on) : "";
+}
+
+// An (i) button that shows or hides the info paragraph after it.
+function infoToggle(info) {
+  const b = el("button", { class: "i", "aria-expanded": "false", title: "What is it?" }, "i");
+  const p = el("p", { class: "info", hidden: "" }, info);
+  b.addEventListener("click", () => setOpen(b, p, p.hidden));
+  return [b, p];
+}
+
+function setOpen(b, p, open) {
+  p.hidden = !open;
+  b.setAttribute("aria-expanded", String(open));
+}
+
+function pick(item) {
+  document.querySelectorAll(".picked").forEach(e => e.classList.remove("picked"));
+  item.classList.add("picked");
+  const b = item.querySelector(":scope > button.i, :scope > .head > button.i");
+  const p = item.querySelector(":scope > p.info");
+  if (b && p) setOpen(b, p, true);
+  item.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderList(stops) {
+  const list = document.getElementById("stops");
+  list.replaceChildren();
+  if (!stops.length) {
+    list.append(el("li", { class: "empty" },
+      me.guest ? "No itinerary yet; it shows here as it arrives."
+               : "No itinerary yet. Ask Claude Code to lay out this plan; it shows here as it arrives."));
+    return [];
+  }
+  const items = [];
+  let n = 0;
+  for (const s of stops) {
+    const li = el("li", { class: `stop ${s.kind === "base" ? "base" : "other"}` });
+    li.dataset.n = s.kind === "base" ? String(++n) : "";
+    const head = el("div", { class: "head" });
+    head.append(el("span", { class: "name" }, s.name));
+    const parts = s.info ? infoToggle(s.info) : [];
+    if (parts.length) head.append(parts[0]);
+    li.append(head);
+    if (when(s)) li.append(el("div", { class: "when" }, when(s)));
+    if (parts.length) li.append(parts[1]);
+    items.push({ stop: s, item: li, n: li.dataset.n });
+    if (s.trips.length) {
+      const ul = el("ul", { class: "trips" });
+      for (const t of s.trips) {
+        const tli = el("li", { class: "trip" });
+        tli.append(el("span", { class: "tname" }, t.name));
+        if (t.arrive_on) tli.append(el("span", { class: "when" }, `  ${day(t.arrive_on)}`));
+        if (t.info) { const [b, p] = infoToggle(t.info); tli.append(b, p); }
+        ul.append(tli);
+        items.push({ stop: t, item: tli, trip: true, from: s });
+      }
+      li.append(ul);
+    }
+    list.append(li);
+  }
+  return items;
+}
+
+function renderPins(pins) {
+  const list = document.getElementById("pins");
+  list.replaceChildren();
+  document.getElementById("pinsHead").hidden = !pins.length;
+  return pins.map(p => {
+    const li = el("li");
+    li.append(el("span", { class: "pname" }, p.name));
+    const by = p.added_by || me.owner;  // no added_by: the owner's
+    if (by !== me.user) li.append(el("span", { class: "when" }, `  added by ${by.split("@")[0]}`));
+    // the owner removes any pin; a guest, only their own
+    if (!me.guest || p.added_by === me.user) {
+      const x = el("button", { type: "button", title: `Remove ${p.name}` }, "×");
+      x.addEventListener("click", async () => {
+        try { await api(`/api/pins/${p.id}`, "DELETE"); await load(); }
+        catch (err) { document.getElementById("pinError").textContent = err.message; }
+      });
+      li.append(x);
+    }
+    list.append(li);
+    return { stop: p, item: li, pin: true };
+  });
+}
+
+// Equirectangular, squeezed by cos(latitude) so a region looks its true shape.
+let proj = { k: 1 };
+function drawMap(items) {
+  const svg = document.getElementById("map");
+  svg.replaceChildren();
+  if (!world) return;
+  const pts = items.filter(i => i.stop.lat != null && i.stop.lon != null);
+  // nothing yet: Europe, so there's somewhere to put a pin
+  const lats = pts.length ? pts.map(i => i.stop.lat) : [36, 60];
+  const lons = pts.length ? pts.map(i => i.stop.lon) : [-10, 30];
+  const k = Math.cos((Math.min(...lats) + Math.max(...lats)) / 2 * Math.PI / 180);
+  proj = { k };
+  const P = (lon, lat) => [lon * k, -lat];
+  const pad = 0.6;
+  let x0 = Math.min(...lons) * k - pad, x1 = Math.max(...lons) * k + pad;
+  let y0 = -Math.max(...lats) - pad, y1 = -Math.min(...lats) + pad;
+  // at least a 4:3 box, so a single region still has some context
+  const w = Math.max(x1 - x0, (y1 - y0) * 4 / 3), h = Math.max(y1 - y0, w * 3 / 4);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  x0 = cx - w / 2; y0 = cy - h / 2;
+  // keep where the user has panned or zoomed to, unless the plan's area changed
+  const same = home.x === x0 && home.y === y0 && home.w === w;
+  home = { x: x0, y: y0, w, h };
+  bounds = { x: x0 - w, y: y0 - h, w: 3 * w, h: 3 * h };  // where land is drawn
+  if (!same) Object.assign(view, home);
+  const fs = w / 42, r = w / 110;
+
+  // land: only countries whose outline comes near the box
+  for (const f of topojson.feature(world, world.objects.countries).features) {
+    const polys = f.geometry?.type === "Polygon" ? [f.geometry.coordinates]
+                : f.geometry?.type === "MultiPolygon" ? f.geometry.coordinates : [];
+    let d = "";
+    for (const poly of polys) for (const ring of poly) {
+      const xy = ring.map(([lon, lat]) => P(lon, lat));
+      if (!xy.some(([x, y]) => x > x0 - w && x < x0 + 2 * w && y > y0 - h && y < y0 + 2 * h)) continue;
+      d += "M" + xy.map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`).join("L") + "Z";
+    }
+    if (d) {
+      const path = svgEl("path", { class: "land", d, "fill-rule": "evenodd" });
+      const title = svgEl("title"); title.textContent = f.properties.name;
+      path.append(title);
+      svg.append(path);
+    }
+  }
+
+  // day-trip legs, then the route between stops
+  for (const i of pts.filter(i => i.trip && i.from.lat != null)) {
+    const [ax, ay] = P(i.from.lon, i.from.lat), [bx, by] = P(i.stop.lon, i.stop.lat);
+    svg.append(svgEl("path", { class: "leg", d: `M${ax},${ay}L${bx},${by}` }));
+  }
+  const route = pts.filter(i => !i.trip && !i.pin).map(i => P(i.stop.lon, i.stop.lat));
+  if (route.length > 1) {
+    svg.append(svgEl("path", { class: "route", d: "M" + route.map(p => p.join(",")).join("L") }));
+  }
+
+  // markers: trips under stops, so a base sits on top
+  for (const i of [...pts.filter(i => i.pin), ...pts.filter(i => i.trip),
+                  ...pts.filter(i => !i.trip && !i.pin)]) {
+    const [mx, my] = P(i.stop.lon, i.stop.lat);
+    const x = 0, y = 0;
+    const kind = i.pin ? "pin" : i.trip ? "trip" : i.stop.kind === "base" ? "base" : "other";
+    const g = svgEl("g", { class: `marker ${kind}` });
+    g.dataset.x = mx; g.dataset.y = my;
+    const size = kind === "base" ? r * 1.6 : r;
+    if (kind === "pin") {
+      g.append(svgEl("rect", { x: -size, y: -size, width: 2 * size, height: 2 * size,
+                               transform: "rotate(45)" }));
+    } else if (kind === "other") {
+      g.append(svgEl("rect", { x: x - size, y: y - size, width: 2 * size, height: 2 * size }));
+    } else {
+      g.append(svgEl("circle", { cx: x, cy: y, r: size }));
+    }
+    if (kind === "base") {
+      const num = svgEl("text", { x, y: y + fs * 0.32, class: "num", "font-size": fs * 0.85 });
+      num.textContent = i.n;
+      g.append(num);
+    }
+    const label = svgEl("text", { x: x + size + r * 0.6, y: y + fs * 0.35,
+                                  "font-size": kind === "trip" ? fs * 0.85 : fs });
+    label.textContent = i.stop.name;
+    g.append(label);
+    const title = svgEl("title"); title.textContent = i.stop.name;
+    g.append(title);
+    g.addEventListener("click", () => { if (!view.dragged) pick(i.item); });
+    svg.append(g);
+  }
+  applyView();
+}
+
+// ---- pan & zoom (viewBox based; resets when the itinerary redraws) ----
+const MAX_ZOOM = 40;
+let home = { x: 0, y: 0, w: 100, h: 75 }, bounds = { ...home };
+const view = { ...home, dragged: false };
+
+function aspect() {
+  const r = document.getElementById("map").getBoundingClientRect();
+  return r.width ? r.height / r.width : 3 / 4;
+}
+
+// keep [start, start+len) inside [lo, lo+size); center it when it's bigger
+const clampAxis = (start, len, lo, size) =>
+  len >= size ? lo - (len - size) / 2 : Math.min(lo + size - len, Math.max(lo, start));
+
+function applyView() {
+  const svg = document.getElementById("map");
+  const a = aspect();
+  view.w = Math.min(Math.max(bounds.w, bounds.h / a), Math.max(home.w / MAX_ZOOM, view.w));
+  view.h = view.w * a;
+  view.x = clampAxis(view.x, view.w, bounds.x, bounds.w);
+  view.y = clampAxis(view.y, view.h, bounds.y, bounds.h);
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  // markers and labels keep their size on screen
+  const k = view.w / home.w;
+  for (const g of svg.querySelectorAll(".marker")) {
+    g.setAttribute("transform", `translate(${g.dataset.x} ${g.dataset.y}) scale(${k})`);
+  }
+}
+
+// factor > 1 zooms in, keeping the point under (clientX, clientY) fixed
+function zoomAt(factor, clientX, clientY) {
+  const r = document.getElementById("map").getBoundingClientRect();
+  const fx = (clientX - r.left) / r.width, fy = (clientY - r.top) / r.height;
+  const px = view.x + fx * view.w, py = view.y + fy * view.h;
+  view.w /= factor;
+  view.h = view.w * aspect();
+  view.x = px - fx * view.w;
+  view.y = py - fy * view.h;
+  applyView();
+}
+
+function panBy(dxPx, dyPx) {
+  const r = document.getElementById("map").getBoundingClientRect();
+  view.x += dxPx / r.width * view.w;
+  view.y += dyPx / r.height * view.h;
+  applyView();
+}
+
+function zoomCentre(factor) {
+  const r = document.getElementById("map").getBoundingClientRect();
+  zoomAt(factor, r.left + r.width / 2, r.top + r.height / 2);
+}
+
+function setupPanZoom() {
+  const svg = document.getElementById("map");
+  // Trackpad: pinch arrives as wheel + ctrlKey (Chrome, Firefox); two-finger scroll pans.
+  svg.addEventListener("wheel", e => {
+    e.preventDefault();
+    const scale = e.deltaMode === 1 ? 16 : 1;  // line-based deltas (some mice)
+    if (e.ctrlKey) zoomAt(Math.exp(-e.deltaY * scale * 0.01), e.clientX, e.clientY);
+    else panBy(e.deltaX * scale, e.deltaY * scale);
+  }, { passive: false });
+
+  // Safari pinch
+  let lastScale = 1;
+  svg.addEventListener("gesturestart", e => { e.preventDefault(); lastScale = 1; });
+  svg.addEventListener("gesturechange", e => {
+    e.preventDefault();
+    zoomAt(e.scale / lastScale, e.clientX, e.clientY);
+    lastScale = e.scale;
+  });
+
+  // drag to pan; a drag doesn't count as a click on a place
+  let start = null;
+  svg.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    view.dragged = false;
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!view.dragged && Math.hypot(dx, dy) < 4) return;
+    if (!view.dragged) {
+      view.dragged = true; svg.setPointerCapture(e.pointerId); svg.classList.add("dragging");
+    }
+    panBy(-dx, -dy);
+    start.x = e.clientX; start.y = e.clientY;
+  });
+  const end = () => { start = null; svg.classList.remove("dragging"); };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+
+  document.getElementById("zoomIn").addEventListener("click", () => zoomCentre(1.5));
+  document.getElementById("zoomOut").addEventListener("click", () => zoomCentre(1 / 1.5));
+  document.getElementById("zoomReset").addEventListener("click", () => {
+    Object.assign(view, home); applyView();
+  });
+
+  const wrap = document.querySelector(".mapwrap");
+  const fsBtn = document.getElementById("fullscreen");
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else wrap.requestFullscreen().catch(() => {});
+  });
+  document.addEventListener("fullscreenchange", () => {
+    fsBtn.title = document.fullscreenElement ? "Exit full screen" : "Full screen";
+    applyView();
+  });
+  window.addEventListener("resize", applyView);
+}
+
+async function load() {
+  const [plan, stops, pins] = await Promise.all([
+    api(`/api/conversations/${current}`), api(`/api/conversations/${current}/stops`),
+    api(`/api/conversations/${current}/pins`)]);
+  const title = plan.title || `(untitled ${current})`;
+  document.getElementById("title").textContent = title;
+  document.getElementById("where").textContent = `plan: ${title}`;
+  document.title = `${title} · Rovester`;
+  drawMap([...renderList(stops), ...renderPins(pins)]);
+}
+
+// ---- adding a city pin: "+ city", click the map, name it ----
+let placing = null;  // null, "click" (waiting for a click) or {lon, lat} (waiting for a name)
+
+function setPlacing(state) {
+  placing = state;
+  const svg = document.getElementById("map");
+  svg.classList.toggle("placing", state === "click");
+  document.getElementById("addCity").hidden = state !== null;
+  document.getElementById("placeHint").hidden = state !== "click";
+  document.getElementById("nameBox").hidden = !(state && state.lon !== undefined);
+  document.getElementById("pinError").textContent = "";
+  svg.querySelector(".draft")?.remove();
+  if (state && state.lon !== undefined) {
+    const x = state.lon * proj.k, y = -state.lat;
+    const g = svgEl("g", { class: "marker pin draft" });
+    g.dataset.x = x; g.dataset.y = y;
+    const size = home.w / 110;
+    g.append(svgEl("rect", { x: -size, y: -size, width: 2 * size, height: 2 * size,
+                             transform: "rotate(45)" }));
+    svg.append(g);
+    applyView();
+    const input = document.getElementById("cityName");
+    input.value = "";
+    input.focus();
+  }
+}
+
+// ---- adding a city by name ----
+async function addPin(name, lat, lon) {
+  await api(`/api/conversations/${current}/pins`, "POST", { name, kind: "city", lat, lon });
+  await load();
+}
+
+function setupFind() {
+  const input = document.getElementById("cityQuery");
+  const list = document.getElementById("suggestions");
+  let found = [], chosen = -1, seq = 0, timer = null;
+
+  const show = () => {
+    list.replaceChildren(...found.map((c, i) => {
+      const li = el("li", { role: "option", "aria-selected": String(i === chosen) });
+      li.append(c.name, el("span", { class: "where" },
+        `, ${[c.region, c.country].filter(Boolean).join(", ")}`));
+      li.addEventListener("mousedown", e => { e.preventDefault(); choose(i); });
+      return li;
+    }));
+    list.hidden = !found.length;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+  };
+  const close = () => { found = []; chosen = -1; show(); };
+  const choose = async i => {
+    const c = found[i];
+    if (!c) return;
+    close();
+    input.value = "";
+    try { await addPin(c.name, c.lat, c.lon); }
+    catch (err) { document.getElementById("pinError").textContent = err.message; }
+  };
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (!q) { close(); return; }
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      // the map's centre, so places near the plan come first
+      const lat = -(view.y + view.h / 2), lon = (view.x + view.w / 2) / proj.k;
+      const params = new URLSearchParams({ q });
+      if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        params.set("lat", lat.toFixed(3)); params.set("lon", lon.toFixed(3));
+      }
+      try {
+        const res = await api(`/api/cities?${params}`);
+        if (mine !== seq) return;  // a newer query is on its way
+        found = res; chosen = found.length ? 0 : -1; show();
+      } catch (err) { document.getElementById("pinError").textContent = err.message; }
+    }, 150);
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" && found.length) { chosen = (chosen + 1) % found.length; show(); e.preventDefault(); }
+    else if (e.key === "ArrowUp" && found.length) { chosen = (chosen - 1 + found.length) % found.length; show(); e.preventDefault(); }
+    else if (e.key === "Escape") close();
+  });
+  input.addEventListener("blur", close);
+  document.getElementById("find").addEventListener("submit", e => {
+    e.preventDefault();
+    choose(chosen);
+  });
+}
+
+function setupPins() {
+  const svg = document.getElementById("map");
+  document.getElementById("addCity").addEventListener("click", () => setPlacing("click"));
+  document.getElementById("cancelPin").addEventListener("click", () => setPlacing(null));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && placing) setPlacing(null); });
+  svg.addEventListener("click", e => {
+    if (placing !== "click" || view.dragged) return;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const lon = pt.x / proj.k, lat = -pt.y;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    setPlacing({ lon, lat });
+  });
+  document.getElementById("tools").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = document.getElementById("cityName").value.trim();
+    if (!name || !placing || placing.lon === undefined) return;
+    try {
+      const { lat, lon } = placing;
+      setPlacing(null);
+      await addPin(name, lat, lon);
+    } catch (err) { document.getElementById("pinError").textContent = err.message; }
+  });
+}
+
+(async () => {
+  setupPanZoom();
+  setupPins();
+  setupFind();
+  me = await api("/api/me");
+  document.getElementById("me").textContent =
+    me.guest ? `${me.user} (guest of ${me.owner})` : me.user;
+  world = await (await fetch("/vendor/countries-50m.json")).json();
+  try { await load(); } catch (err) {
+    document.getElementById("stops").replaceChildren(el("li", { class: "empty" }, `error: ${err.message}`));
+  }
+  // redraw when the itinerary (Claude Code) or the pins (another tab) change
+  const events = new EventSource("/api/events");
+  for (const kind of ["stops", "pins"]) {
+    events.addEventListener(kind, e => {
+      if (JSON.parse(e.data).conversation_id === current) load();
+    });
+  }
+})();
+</script>
+<script src="/tabs.js"></script>
+</body>
+</html>

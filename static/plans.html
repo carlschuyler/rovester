@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plans · Rovester</title>
+<link rel="stylesheet" href="/terminal.css">
+<style>
+  html, body { margin: 0; }
+  main { max-width: 820px; padding: 16px; }
+  h1 { font-size: 1rem; font-weight: normal; letter-spacing: 0.15em; margin: 8px 0 12px; }
+  form.new { display: flex; gap: 8px; align-items: baseline; margin: 0 0 20px; }
+  form.new input {
+    flex: 1; max-width: 420px; background: transparent; color: var(--fg); font: inherit;
+    text-shadow: inherit; border: 0; border-bottom: 1px solid var(--dim); outline: 0;
+    padding: 2px 0; caret-color: var(--fg);
+  }
+  form.new input::placeholder { color: var(--dim); }
+  form.new button {
+    background: transparent; color: var(--fg); font: inherit; text-shadow: inherit;
+    border: 1px solid var(--dim); padding: 2px 10px; cursor: pointer;
+  }
+  form.new button:hover { border-color: var(--fg); }
+  ul.plans { list-style: none; padding: 0; margin: 0; }
+  ul.plans li { padding: 4px 0; display: flex; gap: 16px; }
+  ul.plans a { color: var(--fg); text-decoration: none; }
+  ul.plans a::before { content: "> "; color: var(--dim); }
+  ul.plans a:hover { text-decoration: underline; }
+  .when, .empty, .error { color: var(--dim); }
+  .error { min-height: 1.4em; }
+</style>
+</head>
+<body>
+<header class="tabs">
+  <a class="name" href="/">ROVESTER</a>
+  <a class="tab here" href="/plans">Plans</a>
+  <a class="tab" href="/places">Places</a>
+  <span class="spacer"></span>
+  <form method="post" action="/logout"><span id="me"></span> <button class="link">sign out</button></form>
+</header>
+<main>
+  <h1>PLANS</h1>
+  <form class="new" id="newPlan" autocomplete="off">
+    <span>new plan:</span>
+    <input id="title" maxlength="200" placeholder="a title, e.g. Italy, what if" aria-label="Plan title">
+    <button>start</button>
+  </form>
+  <div class="error" id="error"></div>
+  <ul class="plans" id="plans"></ul>
+</main>
+<script>
+async function api(url, opts = {}) {
+  const r = await fetch(url, {
+    ...opts,
+    headers: opts.body ? { "Content-Type": "application/json" } : {},
+  });
+  if (r.status === 401) { location.href = "/login"; throw new Error("Signed out"); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function day(seconds) {
+  return new Date(seconds * 1000).toLocaleDateString(undefined,
+    { year: "numeric", month: "short", day: "numeric" });
+}
+
+async function load() {
+  const list = document.getElementById("plans");
+  const plans = await api("/api/conversations");
+  list.replaceChildren();
+  if (!plans.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = document.body.classList.contains("guest")
+      ? "No plans yet." : "No plans yet. Start one above.";
+    list.append(li);
+  }
+  for (const p of plans) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `/plans/${p.id}`;  // the simple view
+    a.textContent = p.title || `(untitled ${p.id})`;
+    const when = document.createElement("span");
+    when.className = "when";
+    when.textContent = day(p.created_at);
+    li.append(a, when);
+    list.append(li);
+  }
+}
+
+document.getElementById("newPlan").addEventListener("submit", async e => {
+  e.preventDefault();
+  const title = document.getElementById("title").value.trim();
+  if (!title) return;
+  try {
+    const { id } = await api("/api/conversations", {
+      method: "POST", body: JSON.stringify({ title }),
+    });
+    location.href = `/plans/${id}`;
+  } catch (err) {
+    document.getElementById("error").textContent = `error: ${err.message}`;
+  }
+});
+
+(async () => {
+  const me = await api("/api/me");
+  document.getElementById("me").textContent =
+    me.guest ? `${me.user} (guest of ${me.owner})` : me.user;
+  // guests see the owner's plans but don't start them
+  if (me.guest) {
+    document.getElementById("newPlan").hidden = true;
+    document.body.classList.add("guest");
+  }
+  await load();
+})();
+</script>
+<script src="/tabs.js"></script>
+</body>
+</html>

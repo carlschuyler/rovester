@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Run rovester from anywhere, without `uv run`. No args starts the web app (first free port from
+# PORT, default 8004); otherwise args go to its commands: `rovester adduser you@example.com`,
+# `rovester token you@example.com`, `rovester copy-db FILE --user USER`, `rovester serve
+# --reload`. The environment picks the resources: DATABASE_URL (Postgres; else SQLite at
+# DB_PATH), PORT, HOST. When DATABASE_URL names the development Postgres in Docker
+# (127.0.0.1:5435, see .envrc), starts it first if it isn't running (./dev-postgres.sh).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+case "${DATABASE_URL:-}" in
+  *@127.0.0.1:5435/* | *@localhost:5435/*) ./dev-postgres.sh ;;
+esac
+uv="${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}"
+exec "$uv" run python app.py "$@"

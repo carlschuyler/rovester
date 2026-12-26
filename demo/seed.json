@@ -1,0 +1,573 @@
+{
+ "places": [
+  {
+   "name": "Italy",
+   "kind": "country",
+   "map_key": "380",
+   "visits": [
+    {
+     "started_on": "2019-05-02",
+     "ended_on": "2019-05-12",
+     "notes": "First try at ordering in Italian"
+    },
+    {
+     "started_on": "2023-09-14",
+     "ended_on": "2023-09-24"
+    }
+   ],
+   "places": [
+    {
+     "name": "Rome",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2019-05-02",
+       "ended_on": "2019-05-07"
+      }
+     ],
+     "places": [
+      {
+       "name": "Cinecittà",
+       "kind": "site",
+       "visits": [
+        {
+         "started_on": "2019-05-05",
+         "ended_on": "2019-05-05"
+        }
+       ],
+       "places": [],
+       "notes": "Where Fellini shot La Dolce Vita"
+      }
+     ]
+    },
+    {
+     "name": "Venice",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2019-05-08",
+       "ended_on": "2019-05-12"
+      }
+     ],
+     "places": []
+    },
+    {
+     "name": "Sicily",
+     "kind": "region",
+     "visits": [
+      {
+       "started_on": "2023-09-14",
+       "ended_on": "2023-09-24"
+      }
+     ],
+     "places": [
+      {
+       "name": "Palermo",
+       "kind": "city",
+       "visits": [
+        {
+         "started_on": "2023-09-14",
+         "ended_on": "2023-09-19"
+        }
+       ],
+       "places": []
+      },
+      {
+       "name": "Cefalù",
+       "kind": "city",
+       "visits": [
+        {
+         "started_on": "2023-09-20",
+         "ended_on": "2023-09-24"
+        }
+       ],
+       "places": [],
+       "notes": "Cinema Paradiso country"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "France",
+   "kind": "country",
+   "map_key": "250",
+   "visits": [
+    {
+     "started_on": "2017-06-10",
+     "ended_on": "2017-06-20"
+    }
+   ],
+   "places": [
+    {
+     "name": "Paris",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2017-06-10",
+       "ended_on": "2017-06-16"
+      }
+     ],
+     "places": []
+    },
+    {
+     "name": "Lyon",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2017-06-17",
+       "ended_on": "2017-06-20"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Spain",
+   "kind": "country",
+   "map_key": "724",
+   "visits": [
+    {
+     "started_on": "2018-03-22",
+     "ended_on": "2018-04-01"
+    }
+   ],
+   "places": [
+    {
+     "name": "Barcelona",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2018-03-22",
+       "ended_on": "2018-03-27"
+      }
+     ],
+     "places": []
+    },
+    {
+     "name": "Seville",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2018-03-28",
+       "ended_on": "2018-04-01"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Portugal",
+   "kind": "country",
+   "map_key": "620",
+   "visits": [
+    {
+     "started_on": "2022-10-03",
+     "ended_on": "2022-10-10"
+    }
+   ],
+   "places": [
+    {
+     "name": "Lisbon",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2022-10-03",
+       "ended_on": "2022-10-10"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Switzerland",
+   "kind": "country",
+   "map_key": "756",
+   "visits": [
+    {
+     "started_on": "2023-09-25",
+     "ended_on": "2023-09-28"
+    }
+   ],
+   "places": [
+    {
+     "name": "Lugano",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2023-09-25",
+       "ended_on": "2023-09-28"
+      }
+     ],
+     "places": [],
+     "notes": "Italian-speaking Switzerland"
+    }
+   ]
+  },
+  {
+   "name": "Mexico",
+   "kind": "country",
+   "map_key": "484",
+   "visits": [
+    {
+     "started_on": "2016-12-20",
+     "ended_on": "2017-01-04"
+    }
+   ],
+   "places": [
+    {
+     "name": "Mexico City",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2016-12-20",
+       "ended_on": "2016-12-27"
+      }
+     ],
+     "places": []
+    },
+    {
+     "name": "Oaxaca",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2016-12-28",
+       "ended_on": "2017-01-04"
+      }
+     ],
+     "places": [],
+     "notes": "Heard Zapotec spoken at the market"
+    }
+   ]
+  },
+  {
+   "name": "Peru",
+   "kind": "country",
+   "map_key": "604",
+   "visits": [
+    {
+     "started_on": "2021-07-05",
+     "ended_on": "2021-07-18"
+    }
+   ],
+   "places": [
+    {
+     "name": "Cusco",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2021-07-05",
+       "ended_on": "2021-07-12"
+      }
+     ],
+     "places": [],
+     "notes": "Quechua street signs"
+    },
+    {
+     "name": "Machu Picchu",
+     "kind": "site",
+     "visits": [
+      {
+       "started_on": "2021-07-10",
+       "ended_on": "2021-07-10"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Canada",
+   "kind": "country",
+   "map_key": "124",
+   "visits": [
+    {
+     "started_on": "2015-08-01",
+     "ended_on": "2015-08-08"
+    }
+   ],
+   "places": [
+    {
+     "name": "Montreal",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2015-08-01",
+       "ended_on": "2015-08-08"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Japan",
+   "kind": "country",
+   "map_key": "392",
+   "visits": [
+    {
+     "started_on": "2024-04-02",
+     "ended_on": "2024-04-14"
+    }
+   ],
+   "places": [
+    {
+     "name": "Tokyo",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2024-04-02",
+       "ended_on": "2024-04-08"
+      }
+     ],
+     "places": []
+    },
+    {
+     "name": "Kyoto",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2024-04-09",
+       "ended_on": "2024-04-14"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Morocco",
+   "kind": "country",
+   "map_key": "504",
+   "visits": [
+    {
+     "started_on": "2020-02-10",
+     "ended_on": "2020-02-18"
+    }
+   ],
+   "places": [
+    {
+     "name": "Marrakesh",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2020-02-10",
+       "ended_on": "2020-02-14"
+      }
+     ],
+     "places": []
+    },
+    {
+     "name": "Fez",
+     "kind": "city",
+     "visits": [
+      {
+       "started_on": "2020-02-15",
+       "ended_on": "2020-02-18"
+      }
+     ],
+     "places": []
+    }
+   ]
+  },
+  {
+   "name": "Greece",
+   "kind": "country",
+   "map_key": "300",
+   "visits": [],
+   "places": [],
+   "notes": "Want to go: Il Piccolo Principe in Griko, the Greek of Salento and Calabria, is on the shelf"
+  }
+ ],
+ "plans": [
+  {
+   "id": 1,
+   "title": "A month in Italy, for the Italian",
+   "created_at": 1793642400,
+   "messages": [
+    {
+     "author": "you",
+     "sender": null,
+     "body": "A month in Italy next spring, to get my Italian past ordering coffee. Language school for part of it, then travel. I want to hear the dialects too.",
+     "view": null,
+     "created_at": 1793642640
+    },
+    {
+     "author": "claude",
+     "sender": null,
+     "body": "Good plan. Two weeks of school in Bologna: the Italian there is close to the standard, and it's central for day trips. Then Florence, Naples for Neapolitan (as far from the standard as dialects get, and you'll hear it everywhere), and back to Rome to fly home.",
+     "view": "/plans/1",
+     "created_at": 1793642760
+    },
+    {
+     "author": "you",
+     "sender": null,
+     "body": "Can I watch films with Italian subtitles as homework? I have a few on disc.",
+     "view": null,
+     "created_at": 1793642940
+    },
+    {
+     "author": "claude",
+     "sender": null,
+     "body": "Yes: Italian audio with Italian subtitles is the best homework there is. Cinema Paradiso, Il Postino and L'Avventura are a good start. For Naples, try something in Neapolitan with Italian subtitles: you'll see how far apart they are.",
+     "view": null,
+     "created_at": 1793643060
+    },
+    {
+     "author": "you",
+     "sender": null,
+     "body": "Add day trips from Bologna. And Pompeii from Naples.",
+     "view": null,
+     "created_at": 1793694000
+    },
+    {
+     "author": "claude",
+     "sender": null,
+     "body": "Done: Ferrara, Ravenna and Modena from Bologna; Siena from Florence; Pompeii and Procida from Naples. The itinerary is on the plan's map.",
+     "view": "/plans/1",
+     "created_at": 1793694240
+    },
+    {
+     "author": "you",
+     "sender": null,
+     "body": "Look for a copy of Il Piccolo Principe in Bolognese and in Neapolitan.",
+     "view": null,
+     "created_at": 1793694600
+    },
+    {
+     "author": "claude",
+     "sender": null,
+     "body": "Both exist: \"Al Pränzip Cinén\" in Bolognese and \"'O Princepe piccerillo\" in Neapolitan. Bookshops near the university in Bologna and on Port'Alba in Naples are the places to ask.",
+     "view": null,
+     "created_at": 1793694780
+    }
+   ],
+   "stops": [
+    {
+     "name": "Rome Fiumicino airport",
+     "kind": "stop",
+     "arrive_on": "2027-04-05",
+     "leave_on": "2027-04-05",
+     "lat": 41.8003,
+     "lon": 12.2389,
+     "info": "Arrive, then the train to Bologna (about 2½ hours).",
+     "trips": []
+    },
+    {
+     "name": "Bologna",
+     "kind": "base",
+     "arrive_on": "2027-04-05",
+     "leave_on": "2027-04-19",
+     "lat": 44.4949,
+     "lon": 11.3426,
+     "info": "Two weeks of Italian school, mornings. Europe's oldest university; the Italian here is close to the standard. The dialect is Bolognese.",
+     "trips": [
+      {
+       "name": "Ferrara",
+       "arrive_on": "2027-04-10",
+       "lat": 44.8381,
+       "lon": 11.6198,
+       "info": "Renaissance walls to cycle round; Antonioni was born here."
+      },
+      {
+       "name": "Ravenna",
+       "arrive_on": "2027-04-11",
+       "lat": 44.4184,
+       "lon": 12.2035,
+       "info": "Byzantine mosaics; Dante's tomb."
+      },
+      {
+       "name": "Modena",
+       "arrive_on": "2027-04-17",
+       "lat": 44.6471,
+       "lon": 10.9252,
+       "info": "Balsamic vinegar and a market morning."
+      }
+     ]
+    },
+    {
+     "name": "Florence",
+     "kind": "base",
+     "arrive_on": "2027-04-19",
+     "leave_on": "2027-04-24",
+     "lat": 43.7696,
+     "lon": 11.2558,
+     "info": "Where standard Italian came from: Dante's Tuscan.",
+     "trips": [
+      {
+       "name": "Siena",
+       "arrive_on": "2027-04-22",
+       "lat": 43.3188,
+       "lon": 11.3308,
+       "info": "The Campo; Sienese vowels."
+      }
+     ]
+    },
+    {
+     "name": "Naples",
+     "kind": "base",
+     "arrive_on": "2027-04-24",
+     "leave_on": "2027-04-29",
+     "lat": 40.8518,
+     "lon": 14.2681,
+     "info": "Neapolitan everywhere: in the street, in songs, in the films.",
+     "trips": [
+      {
+       "name": "Pompeii",
+       "arrive_on": "2027-04-26",
+       "lat": 40.7462,
+       "lon": 14.4989,
+       "info": "Go early; take water."
+      },
+      {
+       "name": "Procida",
+       "arrive_on": "2027-04-27",
+       "lat": 40.76,
+       "lon": 14.0236,
+       "info": "The island of Il Postino."
+      }
+     ]
+    },
+    {
+     "name": "Rome",
+     "kind": "base",
+     "arrive_on": "2027-04-29",
+     "leave_on": "2027-05-03",
+     "lat": 41.9028,
+     "lon": 12.4964,
+     "info": "Last days: Romanesco, and a visit to Cinecittà.",
+     "trips": []
+    },
+    {
+     "name": "Rome Fiumicino airport",
+     "kind": "stop",
+     "arrive_on": "2027-05-03",
+     "leave_on": "2027-05-03",
+     "lat": 41.8003,
+     "lon": 12.2389,
+     "info": "Fly home.",
+     "trips": []
+    }
+   ],
+   "pins": [
+    {
+     "name": "Rimini",
+     "kind": "city",
+     "lat": 44.0678,
+     "lon": 12.5695,
+     "added_by": null
+    },
+    {
+     "name": "Matera",
+     "kind": "city",
+     "lat": 40.6664,
+     "lon": 16.6043,
+     "added_by": null
+    }
+   ]
+  }
+ ]
+}
